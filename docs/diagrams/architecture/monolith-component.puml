@@ -1,0 +1,33 @@
+@startuml monolith-component
+title Monolithic Architecture - Component Diagram
+skinparam componentStyle rectangle
+
+actor Driver
+actor Administrator
+component "Smart Parking Monolith" as App {
+  [REST Controllers] as Controllers
+  [Location and Availability Services] as LocationServices
+  [Reservation Service] as ReservationService
+  [Parking Session Service] as SessionService
+  [Payment and Notification Services] as IntegrationServices
+  [Builder, Strategy, Observer, Adapter] as Patterns
+}
+database "Parking Database" as DB
+cloud "Simulated Payment Provider" as PaymentProvider
+cloud "Notification Provider" as NotificationProvider
+
+Driver --> Controllers
+Administrator --> Controllers
+Controllers --> LocationServices
+Controllers --> ReservationService
+Controllers --> SessionService
+LocationServices --> Patterns
+ReservationService --> Patterns
+SessionService --> Patterns
+IntegrationServices --> Patterns
+LocationServices --> DB
+ReservationService --> DB
+SessionService --> DB
+IntegrationServices --> PaymentProvider
+IntegrationServices --> NotificationProvider
+@enduml

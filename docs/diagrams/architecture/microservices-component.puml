@@ -1,0 +1,30 @@
+@startuml microservices-component
+title Microservices Architecture - Component Diagram
+skinparam componentStyle rectangle
+
+actor Driver
+actor Administrator
+component "API Gateway" as Gateway
+component "Parking Service" as Parking {
+  [Locations]
+  [Availability]
+  [Reservations]
+  [Sessions]
+}
+component "Payment Service" as Payments
+component "Notification Service" as Notifications
+database "Parking DB" as ParkingDB
+database "Payment DB" as PaymentDB
+database "Notification DB" as NotificationDB
+cloud "Simulated Payment Provider" as Provider
+
+Driver --> Gateway
+Administrator --> Gateway
+Gateway --> Parking : REST
+Gateway --> Payments : REST
+Parking --> ParkingDB
+Payments --> PaymentDB
+Payments --> Provider : REST
+Parking --> Notifications : REST/event
+Notifications --> NotificationDB
+@enduml

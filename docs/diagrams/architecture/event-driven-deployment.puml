@@ -1,0 +1,35 @@
+@startuml event-driven-deployment
+title Event-Driven Architecture - Deployment Diagram
+
+node "Driver Device" as DriverDevice
+node "Administrator Device" as AdminDevice
+node "Application Cluster" as Cluster {
+  node "API Container" as API
+  node "Parking Service Container" as Parking
+  node "Session Service Container" as Sessions
+  node "Payment Consumer Container" as Payments
+  node "Notification Consumer Container" as Notifications
+  node "Availability Consumer Container" as Availability
+}
+queue "RabbitMQ / Kafka" as Broker
+database "Parking Store" as ParkingDB
+database "Payment Store" as PaymentDB
+database "Notification Store" as NotificationDB
+cloud "Payment Provider" as Provider
+
+DriverDevice --> API : HTTPS
+AdminDevice --> API : HTTPS
+API --> Parking : command
+API --> Sessions : command
+Parking --> Broker : publish
+Sessions --> Broker : publish
+Broker --> Payments : consume
+Broker --> Notifications : consume
+Broker --> Availability : consume
+Parking --> ParkingDB
+Sessions --> ParkingDB
+Payments --> PaymentDB
+Payments --> Provider : HTTPS
+Notifications --> NotificationDB
+Availability --> ParkingDB
+@enduml

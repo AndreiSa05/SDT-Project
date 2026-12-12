@@ -1,0 +1,289 @@
+@startuml class-diagram
+
+title Smart Parking Management System - Comprehensive Class Diagram
+
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam noteBackgroundColor #FFF8DC
+hide empty members
+
+package "Domain Model" {
+  class ParkingLocation {
+    - id: Long
+    - name: String
+    - address: String
+    - spaces: List<ParkingSpace>
+    - pricingStrategy: PricingStrategy
+    + addSpace(space: ParkingSpace): void
+    + getAvailableSpaces(): List<ParkingSpace>
+  }
+  class ParkingSpace {
+    - id: Long
+    - number: String
+    - type: String
+    - status: ParkingSpaceStatus
+  }
+  class User {
+    - id: Long
+    - name: String
+    - email: String
+  }
+  class Reservation {
+    - id: Long
+    - startTime: LocalDateTime
+    - endTime: LocalDateTime
+    - status: ReservationStatus
+  }
+  class ParkingSession {
+    - id: Long
+    - entryTime: LocalDateTime
+    - exitTime: LocalDateTime
+    - cost: BigDecimal
+    - status: SessionStatus
+  }
+  class Payment {
+    - id: Long
+    - amount: BigDecimal
+    - status: PaymentStatus
+    - transactionId: String
+  }
+  enum ParkingSpaceStatus {
+    AVAILABLE
+    RESERVED
+    OCCUPIED
+  }
+  enum ReservationStatus {
+    ACTIVE
+    CANCELLED
+    EXPIRED
+    COMPLETED
+  }
+  enum SessionStatus {
+    ACTIVE
+    COMPLETED
+  }
+  enum PaymentStatus {
+    PENDING
+    PAID
+    FAILED
+  }
+}
+
+package "Application Services" {
+  class ParkingLocationService {
+    + createLocation(builder: ParkingLocationBuilder): ParkingLocation
+    + findLocation(id: Long): ParkingLocation
+  }
+  class AvailabilityService {
+    + getAvailableSpaces(locationId: Long): List<ParkingSpace>
+    + updateStatus(spaceId: Long, status: ParkingSpaceStatus): void
+  }
+  class ReservationService {
+    + reserve(userId: Long, spaceId: Long, start: LocalDateTime, end: LocalDateTime): Reservation
+    + cancel(reservationId: Long): void
+    + expireReservations(): void
+  }
+  class ParkingSessionService {
+    + start(reservationId: Long): ParkingSession
+    + end(sessionId: Long): ParkingSession
+  }
+  class PaymentService {
+    + processPayment(session: ParkingSession): Payment
+  }
+  class NotificationService {
+    + notify(user: User, message: String): void
+  }
+}
+
+package "REST API" {
+  class ParkingLocationController {
+    + createLocation(): ParkingLocation
+    + getLocation(id: Long): ParkingLocation
+  }
+  class AvailabilityController {
+    + getAvailableSpaces(locationId: Long): List<ParkingSpace>
+  }
+  class ReservationController {
+    + createReservation(): Reservation
+    + cancelReservation(id: Long): void
+  }
+  class ParkingSessionController {
+    + startSession(): ParkingSession
+    + endSession(id: Long): ParkingSession
+  }
+  class PaymentController {
+    + pay(sessionId: Long): Payment
+  }
+}
+
+package "Persistence" {
+  interface ParkingLocationRepository {
+    + save(location: ParkingLocation): ParkingLocation
+    + findById(id: Long): ParkingLocation
+  }
+  interface ReservationRepository {
+    + save(reservation: Reservation): Reservation
+    + findById(id: Long): Reservation
+  }
+  interface ParkingSessionRepository {
+    + save(session: ParkingSession): ParkingSession
+    + findById(id: Long): ParkingSession
+  }
+  class InMemoryParkingLocationRepository
+  class InMemoryReservationRepository
+  class InMemoryParkingSessionRepository
+  ParkingLocationRepository <|.. InMemoryParkingLocationRepository
+  ReservationRepository <|.. InMemoryReservationRepository
+  ParkingSessionRepository <|.. InMemoryParkingSessionRepository
+}
+
+package "Builder Pattern" {
+  class ParkingLocationBuilder {
+    - location: ParkingLocation
+    + withName(name: String): ParkingLocationBuilder
+    + withAddress(address: String): ParkingLocationBuilder
+    + addSpace(space: ParkingSpace): ParkingLocationBuilder
+    + withPricingStrategy(strategy: PricingStrategy): ParkingLocationBuilder
+    + build(): ParkingLocation
+  }
+}
+
+package "Strategy Pattern" {
+  interface PricingStrategy {
+    + calculateCost(entry: LocalDateTime, exit: LocalDateTime): BigDecimal
+  }
+  class HourlyPricingStrategy {
+    - pricePerHour: BigDecimal
+    + calculateCost(entry: LocalDateTime, exit: LocalDateTime): BigDecimal
+  }
+  class FlatRatePricingStrategy {
+    - flatRate: BigDecimal
+    + calculateCost(entry: LocalDateTime, exit: LocalDateTime): BigDecimal
+  }
+  PricingStrategy <|.. HourlyPricingStrategy
+  PricingStrategy <|.. FlatRatePricingStrategy
+}
+
+package "Observer Pattern" {
+  class ParkingEventSubject {
+    - observers: List<ParkingEventObserver>
+    + subscribe(observer: ParkingEventObserver): void
+    + unsubscribe(observer: ParkingEventObserver): void
+    + publish(event: ParkingEvent): void
+  }
+  interface ParkingEventObserver {
+    + update(event: ParkingEvent): void
+  }
+  class UserNotificationObserver {
+    + update(event: ParkingEvent): void
+  }
+  class AvailabilityObserver {
+    + update(event: ParkingEvent): void
+  }
+  class AuditObserver {
+    + update(event: ParkingEvent): void
+  }
+  abstract class ParkingEvent {
+    + occurredAt: LocalDateTime
+  }
+  class ReservationCreatedEvent
+  class ReservationCancelledEvent
+  class ReservationExpiredEvent
+  class SessionCompletedEvent
+  ParkingEventObserver <|.. UserNotificationObserver
+  ParkingEventObserver <|.. AvailabilityObserver
+  ParkingEventObserver <|.. AuditObserver
+  ParkingEvent <|-- ReservationCreatedEvent
+  ParkingEvent <|-- ReservationCancelledEvent
+  ParkingEvent <|-- ReservationExpiredEvent
+  ParkingEvent <|-- SessionCompletedEvent
+  ParkingEventSubject o-- ParkingEventObserver
+  ParkingEventSubject ..> ParkingEvent : publishes
+}
+
+package "Adapter Pattern" {
+  interface PaymentGateway {
+    + pay(amount: BigDecimal, reference: String): PaymentResult
+  }
+  class SimulatedPaymentProvider {
+    + makeTransaction(value: double, referenceCode: String): ProviderResponse
+  }
+  class SimulatedPaymentProviderAdapter {
+    - provider: SimulatedPaymentProvider
+    + pay(amount: BigDecimal, reference: String): PaymentResult
+  }
+  class PaymentResult {
+    + status: PaymentStatus
+    + transactionId: String
+  }
+  class ProviderResponse
+  PaymentGateway <|.. SimulatedPaymentProviderAdapter
+  SimulatedPaymentProviderAdapter --> SimulatedPaymentProvider : adapts
+  SimulatedPaymentProviderAdapter ..> PaymentResult : creates
+  SimulatedPaymentProvider --> ProviderResponse
+}
+
+' Domain relationships
+ParkingLocation "1" *-- "1..*" ParkingSpace
+ParkingLocation "1" --> "1" PricingStrategy
+User "1" --> "0..*" Reservation
+Reservation "1" --> "1" ParkingSpace
+Reservation "1" --> "0..1" ParkingSession
+ParkingSession "1" --> "1" ParkingLocation
+ParkingSession "1" --> "0..1" Payment
+ParkingSpace --> ParkingSpaceStatus
+Reservation --> ReservationStatus
+ParkingSession --> SessionStatus
+Payment --> PaymentStatus
+
+' Service dependencies
+ParkingLocationService --> ParkingLocationRepository
+ParkingLocationService --> ParkingLocationBuilder
+AvailabilityService --> ParkingLocationRepository
+ReservationService --> ReservationRepository
+ReservationService --> AvailabilityService
+ReservationService --> ParkingEventSubject
+ParkingSessionService --> ReservationRepository
+ParkingSessionService --> ParkingSessionRepository
+ParkingSessionService --> PricingStrategy
+ParkingSessionService --> ParkingEventSubject
+PaymentService --> PaymentGateway
+PaymentService --> Payment
+NotificationService --> User
+
+' Controller dependencies
+ParkingLocationController --> ParkingLocationService
+AvailabilityController --> AvailabilityService
+ReservationController --> ReservationService
+ParkingSessionController --> ParkingSessionService
+PaymentController --> PaymentService
+
+' Pattern-specific relationships
+ParkingLocationBuilder ..> ParkingLocation : builds
+PricingStrategy ..> ParkingSession : calculates cost for
+ParkingEventObserver ..> NotificationService : may notify through
+
+note "Builder Pattern\nCreates a valid ParkingLocation\nwith optional configuration." as BuilderNote
+BuilderNote .. ParkingLocationBuilder
+BuilderNote .. ParkingLocation
+
+note "Strategy Pattern\nEncapsulates interchangeable\npricing algorithms." as StrategyNote
+StrategyNote .. PricingStrategy
+StrategyNote .. HourlyPricingStrategy
+StrategyNote .. FlatRatePricingStrategy
+
+note "Observer Pattern\nBroadcasts parking events to\nindependent observers." as ObserverNote
+ObserverNote .. ParkingEventSubject
+ObserverNote .. ParkingEventObserver
+ObserverNote .. UserNotificationObserver
+ObserverNote .. AvailabilityObserver
+
+note "Adapter Pattern\nConverts the simulated provider\nAPI to PaymentGateway." as AdapterNote
+AdapterNote .. PaymentGateway
+AdapterNote .. SimulatedPaymentProviderAdapter
+AdapterNote .. SimulatedPaymentProvider
+
+@enduml

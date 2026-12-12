@@ -1,0 +1,35 @@
+@startuml event-driven-component
+title Event-Driven Architecture - Component Diagram
+skinparam componentStyle rectangle
+
+actor Driver
+actor Administrator
+component "API Layer" as API
+component "Parking and Reservation Service" as Parking
+component "Session Service" as Sessions
+queue "Event Broker" as Broker
+component "Payment Consumer" as Payments
+component "Notification Consumer" as Notifications
+component "Availability Consumer" as Availability
+database "Parking Store" as ParkingDB
+database "Payment Store" as PaymentDB
+database "Notification Store" as NotificationDB
+cloud "Payment Provider" as Provider
+
+Driver --> API
+Administrator --> API
+API --> Parking : commands
+API --> Sessions : commands
+Parking --> ParkingDB
+Sessions --> ParkingDB
+Parking --> Broker : ReservationCreated
+Parking --> Broker : ReservationCancelled
+Sessions --> Broker : SessionCompleted
+Broker --> Payments : consume events
+Broker --> Notifications : consume events
+Broker --> Availability : consume events
+Payments --> PaymentDB
+Payments --> Provider : REST
+Notifications --> NotificationDB
+Availability --> ParkingDB : update read model
+@enduml

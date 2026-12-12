@@ -1,0 +1,84 @@
+@startuml sequence-end-session-and-pay
+
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+
+participant Driver
+participant ParkingSessionController
+participant ParkingSessionService
+participant ParkingSessionRepository
+participant ReservationRepository
+participant PricingStrategy
+participant PaymentService
+participant PaymentGateway
+participant SimulatedPaymentProviderAdapter
+participant SimulatedPaymentProvider
+participant ParkingEventSubject
+participant UserNotificationObserver
+participant NotificationService
+
+Driver -> ParkingSessionController: POST /sessions/{id}/end
+activate ParkingSessionController
+ParkingSessionController -> ParkingSessionService: end(sessionId)
+activate ParkingSessionService
+
+ParkingSessionService -> ParkingSessionRepository: findById(sessionId)
+activate ParkingSessionRepository
+ParkingSessionRepository --> ParkingSessionService: active session
+deactivate ParkingSessionRepository
+
+alt Session does not exist or is already completed
+    ParkingSessionService --> ParkingSessionController: SessionException
+    ParkingSessionController --> Driver: 404/409 Error
+else Active session
+    ParkingSessionService -> ParkingSessionService: record exitTime
+    ParkingSessionService -> PricingStrategy: calculateCost(entryTime, exitTime)
+    activate PricingStrategy
+    PricingStrategy --> ParkingSessionService: calculated cost
+    deactivate PricingStrategy
+
+    ParkingSessionService -> PaymentService: processPayment(session)
+    activate PaymentService
+    PaymentService -> PaymentGateway: pay(amount, sessionId)
+    activate PaymentGateway
+    PaymentGateway -> SimulatedPaymentProviderAdapter: pay(amount, sessionId)
+    activate SimulatedPaymentProviderAdapter
+    SimulatedPaymentProviderAdapter -> SimulatedPaymentProvider: makeTransaction(value, referenceCode)
+    activate SimulatedPaymentProvider
+    SimulatedPaymentProvider --> SimulatedPaymentProviderAdapter: ProviderResponse
+    deactivate SimulatedPaymentProvider
+    SimulatedPaymentProviderAdapter --> PaymentGateway: PaymentResult
+    deactivate SimulatedPaymentProviderAdapter
+    PaymentGateway --> PaymentService: PaymentResult
+    deactivate PaymentGateway
+
+    alt Payment succeeds
+        PaymentService --> ParkingSessionService: paid payment
+        ParkingSessionService -> ParkingSessionRepository: save(completed session)
+        ParkingSessionRepository --> ParkingSessionService: saved session
+        ParkingSessionService -> ReservationRepository: markCompletedIfReserved(session)
+        ReservationRepository --> ParkingSessionService: reservation updated
+        ParkingSessionService -> ParkingEventSubject: publish(SessionCompletedEvent)
+        activate ParkingEventSubject
+        ParkingEventSubject -> UserNotificationObserver: update(event)
+        activate UserNotificationObserver
+        UserNotificationObserver -> NotificationService: notify(user, receipt)
+        NotificationService --> UserNotificationObserver: notification sent
+        deactivate UserNotificationObserver
+        ParkingEventSubject --> ParkingSessionService: event published
+        deactivate ParkingEventSubject
+        ParkingSessionService --> ParkingSessionController: completed session + payment
+        ParkingSessionController --> Driver: 200 OK + receipt
+    else Payment fails
+        PaymentService --> ParkingSessionService: failed payment
+        ParkingSessionService --> ParkingSessionController: PaymentException
+        ParkingSessionController --> Driver: 402 Payment Required
+    end
+end
+
+deactivate PaymentService
+deactivate ParkingSessionService
+deactivate ParkingSessionController
+
+@enduml

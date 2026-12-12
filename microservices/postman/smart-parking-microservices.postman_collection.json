@@ -1,0 +1,13 @@
+{
+  "info": {"name":"Smart Parking Microservices","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+  "variable":[{"key":"parkingUrl","value":"http://localhost:8081"},{"key":"paymentUrl","value":"http://localhost:8082"},{"key":"notificationUrl","value":"http://localhost:8083"}],
+  "item":[
+    {"name":"1 - Create location","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{parkingUrl}}/api/locations","body":{"mode":"raw","raw":"{\n  \"name\": \"Central Parking\",\n  \"address\": \"Main Street\",\n  \"spaceNumbers\": [\"A1\", \"A2\"],\n  \"pricingType\": \"hourly\",\n  \"price\": 10\n}","options":{"raw":{"language":"json"}}}},"event":[{"listen":"test","script":{"exec":["if (pm.response.code === 200 || pm.response.code === 201) pm.collectionVariables.set('locationId', pm.response.json().id);"]}}]},
+    {"name":"2 - Check available spaces","request":{"method":"GET","url":"{{parkingUrl}}/api/locations/{{locationId}}/spaces/available"}},
+    {"name":"3 - Reserve space A1","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{parkingUrl}}/api/reservations","body":{"mode":"raw","raw":"{\n  \"locationId\": {{locationId}},\n  \"spaceId\": 1,\n  \"userId\": 10,\n  \"userName\": \"Andrei\",\n  \"userEmail\": \"andrei@example.com\",\n  \"start\": \"2026-12-12T09:00:00\",\n  \"end\": \"2026-12-12T12:00:00\"\n}","options":{"raw":{"language":"json"}}}},"event":[{"listen":"test","script":{"exec":["if (pm.response.code === 200 || pm.response.code === 201) pm.collectionVariables.set('reservationId', pm.response.json().id);"]}}]},
+    {"name":"4 - Start session","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{parkingUrl}}/api/sessions","body":{"mode":"raw","raw":"{\n  \"reservationId\": {{reservationId}}\n}","options":{"raw":{"language":"json"}}}},"event":[{"listen":"test","script":{"exec":["if (pm.response.code === 200 || pm.response.code === 201) pm.collectionVariables.set('sessionId', pm.response.json().id);"]}}]},
+    {"name":"5 - End session (REST payment + RabbitMQ event)","request":{"method":"POST","url":"{{parkingUrl}}/api/sessions/{{sessionId}}/end"}},
+    {"name":"6 - Inspect payment","request":{"method":"GET","url":"{{paymentUrl}}/api/payments/by-session/{{sessionId}}"}},
+    {"name":"7 - Check async notifications (allow a moment after ending session)","request":{"method":"GET","url":"{{notificationUrl}}/api/notifications"}}
+  ]
+}

@@ -1,0 +1,19 @@
+@startuml monolith-deployment
+title Monolithic Architecture - Deployment Diagram
+
+node "Driver Device" as DriverDevice
+node "Administrator Device" as AdminDevice
+node "Application Server" as Server {
+  artifact "smart-parking.jar" as Jar
+  component "Spring Boot Monolith" as App
+}
+database "Parking Database" as DB
+cloud "Payment Provider" as Payment
+cloud "Notification Provider" as Notification
+
+DriverDevice --> App : HTTPS
+AdminDevice --> App : HTTPS
+App --> DB : JDBC/SQL
+App --> Payment : HTTPS
+App --> Notification : HTTPS
+@enduml

@@ -1,0 +1,74 @@
+@startuml sequence-reserve-space
+
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+
+participant Driver
+participant ReservationController
+participant ReservationService
+participant AvailabilityService
+participant ParkingLocationRepository
+participant ReservationRepository
+participant ParkingEventSubject
+participant UserNotificationObserver
+participant AvailabilityObserver
+participant NotificationService
+
+Driver -> ReservationController: POST /reservations
+activate ReservationController
+ReservationController -> ReservationService: reserve(userId, spaceId, start, end)
+activate ReservationService
+
+ReservationService -> AvailabilityService: checkAvailability(spaceId, start, end)
+activate AvailabilityService
+AvailabilityService -> ParkingLocationRepository: findSpace(spaceId)
+activate ParkingLocationRepository
+ParkingLocationRepository --> AvailabilityService: ParkingSpace
+deactivate ParkingLocationRepository
+
+alt Space is unavailable or already reserved
+    AvailabilityService --> ReservationService: unavailable
+    ReservationService --> ReservationController: ReservationException
+    ReservationController --> Driver: 409 Conflict
+else Space is available
+    AvailabilityService --> ReservationService: available
+    deactivate AvailabilityService
+
+    ReservationService -> ReservationRepository: findOverlapping(spaceId, start, end)
+    activate ReservationRepository
+    ReservationRepository --> ReservationService: no overlapping reservation
+    deactivate ReservationRepository
+
+    ReservationService -> ReservationService: create Reservation(status = ACTIVE)
+    ReservationService -> ReservationRepository: save(reservation)
+    activate ReservationRepository
+    ReservationRepository --> ReservationService: saved reservation
+    deactivate ReservationRepository
+
+    ReservationService -> AvailabilityService: markReserved(spaceId)
+    activate AvailabilityService
+    AvailabilityService -> ParkingLocationRepository: save(space)
+    ParkingLocationRepository --> AvailabilityService: updated space
+    deactivate AvailabilityService
+
+    ReservationService -> ParkingEventSubject: publish(ReservationCreatedEvent)
+    activate ParkingEventSubject
+    ParkingEventSubject -> UserNotificationObserver: update(event)
+    activate UserNotificationObserver
+    UserNotificationObserver -> NotificationService: notify(user, confirmation)
+    NotificationService --> UserNotificationObserver: notification sent
+    deactivate UserNotificationObserver
+    ParkingEventSubject -> AvailabilityObserver: update(event)
+    AvailabilityObserver --> ParkingEventSubject: availability updated
+    ParkingEventSubject --> ReservationService: event published
+    deactivate ParkingEventSubject
+
+    ReservationService --> ReservationController: reservation
+    ReservationController --> Driver: 201 Created + reservation details
+end
+
+deactivate ReservationService
+deactivate ReservationController
+
+@enduml

@@ -1,0 +1,26 @@
+@startuml microservices-deployment
+title Microservices Architecture - Deployment Diagram
+
+node "Driver Device" as DriverDevice
+node "Administrator Device" as AdminDevice
+node "Docker Host / Kubernetes Cluster" as Cluster {
+  node "API Gateway Container" as Gateway
+  node "Parking Service Container" as Parking
+  node "Payment Service Container" as Payments
+  node "Notification Service Container" as Notifications
+}
+database "Parking DB" as ParkingDB
+database "Payment DB" as PaymentDB
+database "Notification DB" as NotificationDB
+cloud "Payment Provider" as Provider
+
+DriverDevice --> Gateway : HTTPS
+AdminDevice --> Gateway : HTTPS
+Gateway --> Parking : REST
+Gateway --> Payments : REST
+Parking --> ParkingDB
+Payments --> PaymentDB
+Payments --> Provider : HTTPS
+Parking --> Notifications : REST
+Notifications --> NotificationDB
+@enduml
