@@ -40,12 +40,12 @@ Parking administrators should be able to manage parking locations, spaces, price
 
 ### Exercises 1–6 — first deliverable
 
-- [ ] Exercise 1: Identify at least four design patterns used in the project.
-- [ ] Exercise 2: Explain why each pattern is appropriate, including the problem solved and its advantages.
-- [ ] Exercise 3: Create one comprehensive UML class diagram for the whole project and identify the patterns in the diagram.
-- [ ] Exercise 4: Create two detailed UML sequence diagrams for the main use cases.
-- [ ] Exercise 5: Implement a Java/Spring Boot proof of concept based on the design patterns. The implementation should demonstrate core interactions rather than the complete product.
-- [ ] Exercise 6: Investigate and evaluate three architectures:
+- [x] Exercise 1: Identify at least four design patterns used in the project.
+- [x] Exercise 2: Explain why each pattern is appropriate, including the problem solved and its advantages.
+- [x] Exercise 3: Create one comprehensive UML class diagram for the whole project and identify the patterns in the diagram.
+- [x] Exercise 4: Create two detailed UML sequence diagrams for the main use cases.
+- [x] Exercise 5: Implement a Java/Spring Boot proof of concept based on the design patterns. The implementation should demonstrate core interactions rather than the complete product.
+- [x] Exercise 6: Investigate and evaluate three architectures:
   - Monolithic architecture.
   - Microservices architecture.
   - A third distributed style, selected as event-driven architecture.
@@ -53,9 +53,9 @@ Parking administrators should be able to manage parking locations, spaces, price
 
 ### Exercises 7–9 — final deliverable
 
-- [ ] Exercise 7: Implement the project using microservices, with at least two independent services, inter-service communication, Postman requests, Docker packaging, and run instructions.
-- [ ] Exercise 8: Add asynchronous communication through a message queue such as RabbitMQ or Kafka.
-- [ ] Exercise 9: Add a CI/CD pipeline that builds, tests, and deploys the services to a local Docker environment.
+- [x] Exercise 7: Implement the project using microservices, with at least two independent services, inter-service communication, Postman requests, Docker packaging, and run instructions.
+- [x] Exercise 8: Add asynchronous communication through a message queue such as RabbitMQ or Kafka.
+- [x] Exercise 9: Add a CI/CD pipeline that builds, tests, and deploys the services to a local Docker environment.
 
 ## Agreed design direction
 
@@ -89,7 +89,7 @@ The first implementation will be a small Spring Boot monolith with in-memory dat
 
 ## Progress
 
-- [ ] Exercises 1–6 documentation completed.
+- [x] Exercises 1–6 documentation completed.
 - [x] Exercise 1 and Exercise 2 pattern documentation completed.
 - [x] Exercise 3 comprehensive class diagram created.
 - [x] Exercise 4 sequence diagrams created.
@@ -99,7 +99,7 @@ The first implementation will be a small Spring Boot monolith with in-memory dat
 Rendered UML diagrams are available as SVG files in `docs/diagrams/svg/`.
 
 Presentation explanations for Exercises 1–6 are included at the end of `DELIVERABLES.md`.
-- [ ] Exercises 7–9 implementation completed.
+- [x] Exercises 7–9 implementation completed.
 
 ## Exercises 7–9 microservices
 
@@ -125,7 +125,6 @@ Stop them with:
 docker compose -p sdt-project -f microservices/docker-compose.yml down
 ```
 
-Run tests for each service with `mvn test` from its service directory. Import `microservices/postman/smart-parking-microservices.postman_collection.json` into Postman and run the requests in order. The collection saves location, reservation, and session IDs automatically. Notification delivery is asynchronous, so allow a moment after ending a session before running the final notification request. `microservices/postman/sample-successful-run.json` contains example responses from a successful end-to-end run.
+Run all microservice tests from the `microservices/` directory with `mvn -B test`. The current suite has seven passing unit tests: three for parking, three for payments, and one for notifications. Import `microservices/postman/smart-parking-microservices.postman_collection.json` into Postman and run the requests in order. The collection saves location, reservation, and session IDs automatically. Notification delivery is asynchronous, so allow a moment after ending a session before running the final notification request. `microservices/postman/sample-successful-run.json` contains example responses from a successful end-to-end run.
 
-The GitHub Actions workflow at `.github/workflows/microservices-ci.yml` runs service tests, builds and starts the `sdt-project` Docker Compose environment, checks health endpoints, and stops the environment. It runs on pushes and pull requests that change the microservices files, and can also be started manually from the Actions tab.
-
+The GitHub Actions workflow at `.github/workflows/microservices-ci.yml` runs each service test suite, builds and starts the `sdt-project` Docker Compose environment, checks all three health endpoints, and stops the environment. It runs on relevant pushes and pull requests, or manually through `workflow_dispatch`. The workflow passed on commit `a980bce`; [view the successful run](https://github.com/AndreiSa05/SDT-Project/actions/runs/49100895175). Its Docker deployment runs on a temporary GitHub-hosted runner and is stopped after the health checks.

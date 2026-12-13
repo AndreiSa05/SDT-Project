@@ -1,13 +1,13 @@
 # Smart Parking Management System — Deliverables
 
-This file is the working document for the project deliverables. Exercises 1–6 are the first milestone. Exercises 7–9 will be completed afterward.
+This file records the completed project deliverables and presentation notes. Exercises 1–6 form the first milestone; Exercises 7–9 form the final microservices milestone. Implementation, tests, Docker deployment, Postman artifacts, and the CI/CD workflow are complete.
 
 ## Current decisions
 
 - The project will use four patterns learned in the laboratories: Builder, Strategy, Observer, and Adapter.
 - The first milestone will use a small Spring Boot monolith with in-memory data.
 - The implementation will focus on a core proof of concept, not every production feature.
-- The later microservices, message queue, Docker, Postman, and CI/CD work belongs to Exercises 7–9.
+- Exercises 7–9 are implemented in a separate microservices project under `microservices/`, with REST, RabbitMQ, Docker Compose, Postman, tests, and GitHub Actions.
 
 ## Exercise 1 — Design patterns
 
@@ -185,27 +185,50 @@ Rendered SVG diagrams: `docs/diagrams/svg/`
 | Data consistency | Simple | Distributed | Eventual by default |
 | Fit for this assignment | Good for Exercise 5 | Best overall fit | Best for asynchronous features |
 
-For a real small parking application, the monolith would be the simplest starting point. For this assignment, **microservices are the recommended primary architecture** because Exercise 7 explicitly requires independent services, inter-service communication, Docker, and Postman testing. Event-driven communication should be added inside or alongside the microservices architecture for Exercise 8, where RabbitMQ or Kafka will handle asynchronous notifications and payment-related events.
+For a real small parking application, the monolith would be the simplest starting point. For this assignment, **microservices are the recommended primary architecture** because Exercise 7 explicitly requires independent services, inter-service communication, Docker, and Postman testing. Exercise 8 adds RabbitMQ-based asynchronous notification messaging alongside the synchronous REST calls between Parking and Payment.
 
-## Exercises 7–9 — Later milestone
+## Exercises 7–9 — Completed final milestone
 
 ### Exercise 7 — Microservices implementation
 
-Implementation started under `microservices/`. Parking, Payment, and Notification are independent Spring Boot services with separate PostgreSQL databases. Parking calls Payment over REST. Importable Postman requests cover location creation, availability, reservation, session start/end, payment inspection, and notification inspection. Docker Compose packages and runs the services and their infrastructure. Run instructions are in `README.md`.
+Implemented under `microservices/` as three independent Spring Boot services, each with a separate PostgreSQL database:
+
+- **Parking Service** owns locations, spaces, reservations, and parking sessions (`microservices/parking-service/`).
+- **Payment Service** owns payment records and processes payment requests from Parking over REST (`microservices/payment-service/`).
+- **Notification Service** stores notifications and consumes session-completion messages (`microservices/notification-service/`).
+- Docker Compose packages all services, databases, and RabbitMQ in `microservices/docker-compose.yml`.
+- The Postman collection is `microservices/postman/smart-parking-microservices.postman_collection.json`; example successful responses are in `microservices/postman/sample-successful-run.json`.
+- Start and stop instructions are in `README.md`.
+
+Verification: the Postman request sequence was used for the end-to-end API flow. The services also built and started successfully in Docker, and all three Actuator health endpoints returned `UP`.
 
 ### Exercise 8 — Message queue
 
-Parking publishes a `SESSION_COMPLETED` event to RabbitMQ; Notification consumes it asynchronously and stores a simulated user notification. The event queue is `parking.session.completed`.
+Implemented with RabbitMQ using the durable `parking.session.completed` queue. Parking publishes a `SESSION_COMPLETED` event after a session is completed and paid; Notification consumes it asynchronously and saves a notification. Relevant files:
+
+- Publisher and queue configuration: `microservices/parking-service/src/main/java/com/sdt/parking/ParkingEvents.java`.
+- Consumer event model and listener: `microservices/notification-service/src/main/java/com/sdt/notification/SessionCompletedEvent.java` and `SessionCompletedListener.java`.
+- Notification queue configuration: `microservices/notification-service/src/main/java/com/sdt/notification/RabbitConfiguration.java`.
+
+The asynchronous notification flow was verified through the Notifications API.
 
 ### Exercise 9 — CI/CD
 
-The initial GitHub Actions workflow is `.github/workflows/microservices-ci.yml`. It tests each service, builds and starts the Docker Compose environment, checks health endpoints, and tears it down. It triggers on relevant pushes and pull requests, or manually through `workflow_dispatch`.
+Implemented in `.github/workflows/microservices-ci.yml`. On relevant pushes and pull requests (or manual `workflow_dispatch`), it:
 
-## Open decisions
+1. Runs `mvn -B test` for Parking, Payment, and Notification.
+2. Builds and starts the complete Docker Compose environment.
+3. Checks the three Actuator health endpoints.
+4. Stops the temporary Docker environment even if a prior step fails.
 
-- Exact REST endpoints will be defined during Exercise 5.
-- Exact classes and relationships will be finalized before creating the class diagram.
-- The concrete pricing rules and notification channels will be kept intentionally simple for the proof of concept.
+The tests are in each service's `src/test/java/` directory. There are seven passing tests across the three services. The workflow completed successfully on commit `a980bce`; [view the run](https://github.com/AndreiSa05/SDT-Project/actions/runs/49100895175). The GitHub-hosted runner is the local Docker environment for this pipeline run; it is temporary and is cleaned up at the end.
+
+## Final submission checklist
+
+- [x] Exercise 1–6 explanations and diagrams are documented above; rendered diagrams are in `docs/diagrams/svg/`.
+- [x] Exercise 7–9 implementation, Postman collection, sample run, and run instructions are included in the repository.
+- [x] All three microservices have automated unit tests; the GitHub Actions workflow and Docker health checks passed.
+- [ ] Before submission/presentation, import and run the Postman collection in Postman and retain any screenshots or exported evidence your instructor requests.
 
 ---
 
@@ -316,5 +339,44 @@ It provides loose coupling and asynchronous processing, but introduces eventual 
 
 ### Final recommendation
 
-For a small real-world parking application, a monolith would be the simplest choice. For this assignment, microservices are the recommended primary architecture because Exercise 7 explicitly requires independent services, inter-service communication, Docker, and Postman testing. Event-driven communication should then be added to the microservices architecture for Exercise 8 using RabbitMQ or Kafka.
+For a small real-world parking application, a monolith would be the simplest choice. For this assignment, microservices are the recommended primary architecture because Exercise 7 explicitly requires independent services, inter-service communication, Docker, and Postman testing. Exercise 8 adds RabbitMQ alongside REST: Parking publishes session-completion events and Notification consumes them asynchronously.
 
+## Presentation Notes — Exercises 7–9
+
+Use these notes to present the implemented microservices and show how the services work together.
+
+### Exercise 7 — Microservices and REST communication
+
+**What to explain:** The system is split into independently runnable Spring Boot services, each with a separate responsibility and database:
+
+- **Parking Service (`8081`)** manages locations, parking spaces, reservations, and sessions.
+- **Payment Service (`8082`)** creates and stores simulated payments.
+- **Notification Service (`8083`)** stores notifications received from the message queue.
+
+When a parking session ends, Parking calculates the cost and calls Payment synchronously over REST. Payment saves the payment and returns its ID and status to Parking. This is direct request/response communication: Parking needs the payment result before completing the session.
+
+**What to demonstrate:** Start the services from the project root:
+
+```powershell
+docker compose -p sdt-project -f microservices/docker-compose.yml up --build -d
+```
+
+Import and run `microservices/postman/smart-parking-microservices.postman_collection.json` in order. The main flow is: create a location, inspect available spaces, reserve a space, start a session, end the session, inspect the payment, and inspect notifications. The collection stores IDs for later requests. Check service health at `/actuator/health` on ports `8081`, `8082`, and `8083`.
+
+### Exercise 8 — RabbitMQ asynchronous messaging
+
+**What to explain:** After Parking completes a session and receives the payment result, it publishes a `SESSION_COMPLETED` event to the durable RabbitMQ queue `parking.session.completed`. Notification listens to that queue and saves a user notification. Parking does not wait for Notification to finish, so this part is asynchronous. A short delay before checking notifications is normal.
+
+**What to demonstrate:** End a session in Postman, then run the collection’s notification request against `GET http://localhost:8083/api/notifications`. Point out the matching session ID and completion message. RabbitMQ's local management interface is available at `http://localhost:15672` with the development credentials `guest` / `guest`.
+
+### Exercise 9 — CI/CD pipeline
+
+**What to explain:** `.github/workflows/microservices-ci.yml` defines a GitHub Actions workflow. On relevant pushes and pull requests it checks out the code, sets up Java 21, runs Maven tests for all three services, builds and starts the Docker Compose environment, checks all service health endpoints, and stops the temporary environment even if a step fails.
+
+The workflow passed on commit `a980bce`; the run is available at [GitHub Actions](https://github.com/AndreiSa05/SDT-Project/actions/runs/49100895175). The GitHub-hosted runner provides a temporary local Docker environment for the pipeline; this is a CI deployment check, not a permanent public hosting service.
+
+The seven unit tests are located under each service's `src/test/java/` directory: three parking tests, three payment tests, and one notification test. Run the full suite from `microservices/` with `mvn -B test`.
+
+### Short summary for the presentation
+
+> Parking owns the parking workflow and uses REST to request a payment from Payment. After the session is completed, Parking publishes an event to RabbitMQ; Notification consumes it asynchronously. Docker Compose runs the services and their infrastructure together, while GitHub Actions tests the code, builds the containers, and checks that the services become healthy.
