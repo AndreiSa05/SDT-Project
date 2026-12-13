@@ -1,0 +1,48 @@
+name: Smart Parking Microservices CI
+
+on:
+  push:
+    paths:
+      - 'microservices/**'
+      - '.github/workflows/microservices-ci.yml'
+  pull_request:
+    paths:
+      - 'microservices/**'
+      - '.github/workflows/microservices-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  build-test-and-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Test Payment Service
+        run: mvn -B test
+        working-directory: microservices/payment-service
+      - name: Test Notification Service
+        run: mvn -B test
+        working-directory: microservices/notification-service
+      - name: Test Parking Service
+        run: mvn -B test
+        working-directory: microservices/parking-service
+      - name: Build and start the local Docker environment
+        run: docker compose -p sdt-project -f microservices/docker-compose.yml up --build -d
+      - name: Check service health endpoints
+        run: |
+          for url in http://localhost:8081/actuator/health http://localhost:8082/actuator/health http://localhost:8083/actuator/health; do
+            for attempt in $(seq 1 30); do
+              if curl --fail --silent "$url"; then break; fi
+              if [ "$attempt" -eq 30 ]; then echo "Health check failed: $url"; docker compose -p sdt-project -f microservices/docker-compose.yml logs; exit 1; fi
+              sleep 5
+            done
+          done
+      - name: Stop the local Docker environment
+        if: always()
+        run: docker compose -p sdt-project -f microservices/docker-compose.yml down
