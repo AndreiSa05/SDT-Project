@@ -206,9 +206,9 @@ Verification: the Postman request sequence was used for the end-to-end API flow.
 
 Implemented with RabbitMQ using the durable `parking.session.completed` queue. Parking publishes a `SESSION_COMPLETED` event after a session is completed and paid; Notification consumes it asynchronously and saves a notification. Relevant files:
 
-- Publisher and queue configuration: `microservices/parking-service/src/main/java/com/sdt/parking/ParkingEvents.java`.
-- Consumer event model and listener: `microservices/notification-service/src/main/java/com/sdt/notification/SessionCompletedEvent.java` and `SessionCompletedListener.java`.
-- Notification queue configuration: `microservices/notification-service/src/main/java/com/sdt/notification/RabbitConfiguration.java`.
+- Publisher and queue configuration: `microservices/parking-service/src/main/java/com/sdt/parking/integration/messaging/ParkingEventPublisher.java`.
+- Consumer event model and listener: `microservices/notification-service/src/main/java/com/sdt/notification/messaging/SessionCompletedEvent.java` and `microservices/notification-service/src/main/java/com/sdt/notification/messaging/SessionCompletedListener.java`.
+- Notification queue configuration: `microservices/notification-service/src/main/java/com/sdt/notification/messaging/RabbitConfiguration.java`.
 
 The asynchronous notification flow was verified through the Notifications API.
 
@@ -221,13 +221,14 @@ Implemented in `.github/workflows/microservices-ci.yml`. On relevant pushes and 
 3. Checks the three Actuator health endpoints.
 4. Stops the temporary Docker environment even if a prior step fails.
 
-The tests are in each service's `src/test/java/` directory. There are seven passing tests across the three services. The workflow completed successfully on commit `a980bce`; [view the run](https://github.com/AndreiSa05/SDT-Project/actions/runs/49100895175). The GitHub-hosted runner is the local Docker environment for this pipeline run; it is temporary and is cleaned up at the end.
+The tests are in each service's `src/test/java/` directory. The current service-layer suite has eight passing tests: four for Parking, three for Payment, and one for Notification. The workflow completed successfully on commit `a980bce`; [view that run](https://github.com/AndreiSa05/SDT-Project/actions/runs/49100895175). That run predates the current uncommitted service-layer restructure. The next push that changes `microservices/**` will run the workflow against this structure. The GitHub-hosted runner is the local Docker environment for each pipeline run; it is temporary and is cleaned up at the end.
 
 ## Final submission checklist
 
 - [x] Exercise 1–6 explanations and diagrams are documented above; rendered diagrams are in `docs/diagrams/svg/`.
 - [x] Exercise 7–9 implementation, Postman collection, sample run, and run instructions are included in the repository.
-- [x] All three microservices have automated unit tests; the GitHub Actions workflow and Docker health checks passed.
+- [x] All three microservices have automated unit tests; all eight pass locally after the refactor.
+- [ ] Run the GitHub Actions workflow on the refactored code after it is pushed.
 - [ ] Before submission/presentation, import and run the Postman collection in Postman and retain any screenshots or exported evidence your instructor requests.
 
 ---

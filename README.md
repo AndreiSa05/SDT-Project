@@ -112,6 +112,11 @@ Architecture and communication:
 - Notification Service (`8083`) consumes `SESSION_COMPLETED` messages from RabbitMQ and stores simulated notifications.
 - Each service has a separate PostgreSQL database. Services access only their own database.
 - RabbitMQ management UI is exposed at `http://localhost:15672` (guest/guest in this local development setup).
+The code is organized by component inside each service:
+
+- Parking: `controller/`, `service/`, `domain/`, `repository/`, `dto/`, and `integration/payment/` plus `integration/messaging/`.
+- Payment: `controller/`, `service/`, `domain/`, `repository/`, and `dto/`.
+- Notification: `controller/`, `service/`, `domain/`, `repository/`, and `messaging/`.
 
 Run all services and databases from the repository root:
 
@@ -125,6 +130,6 @@ Stop them with:
 docker compose -p sdt-project -f microservices/docker-compose.yml down
 ```
 
-Run all microservice tests from the `microservices/` directory with `mvn -B test`. The current suite has seven passing unit tests: three for parking, three for payments, and one for notifications. Import `microservices/postman/smart-parking-microservices.postman_collection.json` into Postman and run the requests in order. The collection saves location, reservation, and session IDs automatically. Notification delivery is asynchronous, so allow a moment after ending a session before running the final notification request. `microservices/postman/sample-successful-run.json` contains example responses from a successful end-to-end run.
+Run all microservice tests from the `microservices/` directory with `mvn -B test`. The current suite has eight passing unit tests: four for parking, three for payments, and one for notifications. These tests passed after the service-layer restructure. Import `microservices/postman/smart-parking-microservices.postman_collection.json` into Postman and run the requests in order. The collection saves location, reservation, and session IDs automatically. Notification delivery is asynchronous, so allow a moment after ending a session before running the final notification request. `microservices/postman/sample-successful-run.json` contains example responses from a successful end-to-end run.
 
-The GitHub Actions workflow at `.github/workflows/microservices-ci.yml` runs each service test suite, builds and starts the `sdt-project` Docker Compose environment, checks all three health endpoints, and stops the environment. It runs on relevant pushes and pull requests, or manually through `workflow_dispatch`. The workflow passed on commit `a980bce`; [view the successful run](https://github.com/AndreiSa05/SDT-Project/actions/runs/49100895175). Its Docker deployment runs on a temporary GitHub-hosted runner and is stopped after the health checks.
+The GitHub Actions workflow at `.github/workflows/microservices-ci.yml` runs each service test suite, builds and starts the `sdt-project` Docker Compose environment, checks all three health endpoints, and stops the environment. It runs on relevant pushes and pull requests, or manually through `workflow_dispatch`. The workflow passed on commit `a980bce`; [view that successful run](https://github.com/AndreiSa05/SDT-Project/actions/runs/49100895175). That run predates the current uncommitted service-layer restructure. The next push that changes `microservices/**` will run CI on the refactored code. Its Docker deployment runs on a temporary GitHub-hosted runner and is stopped after the health checks.
